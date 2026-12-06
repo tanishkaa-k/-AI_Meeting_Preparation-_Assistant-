@@ -1,0 +1,349 @@
+{
+  "name": "WhatsApp AI Lead Qualification Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\n// Get the incoming webhook data\nconst root = $json;\n\n// Handle both direct payload and nested payload structures\nconst data = root.payload ?? root.body?.payload ?? root;\n\n// Extract sender identifier with fallbacks\nconst sender =\n  data.from ??\n  data._data?.from ??\n  data._data?.id?.remote ??\n  data.payload?.from ??\n  '';\n\n// Extract message with fallbacks\nconst rawMessage =\n  data.body ??\n  data._data?.body ??\n  data.payload?.body ??\n  '';\n\nconst message = typeof rawMessage === 'string'\n  ? rawMessage\n  : JSON.stringify(rawMessage);\n\n// Create lead\nconst lead = {\n  phone: String(sender),\n  message: message,\n  timestamp: data.timestamp\n    ? new Date(Number(data.timestamp) * 1000).toISOString()\n    : new Date().toISOString(),\n  source: 'whatsapp'\n};\n\n// Score lead\nconst urgentKeywords = [\n  'price',\n  'pricing',\n  'quote',\n  'buy',\n  'urgent',\n  'payroll',\n  'hr',\n  'recruitment',\n  'service'\n];\n\nconst msgLower = lead.message.toLowerCase();\n\nlead.intent_score = urgentKeywords.some(\n  keyword => msgLower.includes(keyword)\n) ? 9 : 5;\n\nlead.urgency = lead.intent_score >= 8 ? 'HOT' : 'COLD';\n\nreturn { json: lead };\n"
+      },
+      "id": "0e2ba3d8-a731-4b9a-8945-12cd1adf94c8",
+      "name": "Normalize & Score Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        128
+      ],
+      "notes": "Extracts lead fields and assigns intent score. Replace keyword logic with AI node for production (OpenAI/Gemini free tier)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn items.filter(item => {\n  return item.json.urgency === 'HOT';\n});\n\n"
+      },
+      "name": "Filter Hot Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        128
+      ],
+      "id": "bf193bdb-799e-405d-9676-b9ba7a86b4fa"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1tJXSYfZ7i1UYuv3nFy43yPc8ruN4Lw-SvzDxjXIMmuc",
+          "mode": "list",
+          "cachedResultName": "Lead Contact Details",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1tJXSYfZ7i1UYuv3nFy43yPc8ruN4Lw-SvzDxjXIMmuc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1tJXSYfZ7i1UYuv3nFy43yPc8ruN4Lw-SvzDxjXIMmuc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "WhatsApp_LID": "={{ $json.WhatsApp_LID }}",
+            "Message": "={{ $json.Message }}",
+            "Timestamp": "={{ $json.Timestamp }}",
+            "Source": "={{ $json.Source }}",
+            "Intent_Score": "={{ $json.Intent_Score }}",
+            "Urgency": "={{ $json.Urgency }}",
+            "Phone_Status": "={{ $json.Phone_Status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "WhatsApp_LID",
+              "displayName": "WhatsApp_LID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Intent_Score",
+              "displayName": "Intent_Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Urgency",
+              "displayName": "Urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone_Status",
+              "displayName": "Phone_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save Lead to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        688,
+        112
+      ],
+      "id": "134ca836-f426-4732-a3de-664afcaf1053",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8aOHZFRPQAwBxwku",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Requires Google Sheets OAuth credential. Replace YOUR_GOOGLE_SHEET_ID with your sheet ID."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/YOUR_SLACK_WEBHOOK",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "🔥 HOT LEAD from WhatsApp\\nPhone: {{$json.phone}}\nName: {{$json.name}}\nMessage: {{$json.message}}\nIntent Score: {{$json.intent_score}}/10\nUrgency: {{$json.urgency}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Notify Sales Team (Slack/Webhook)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        496,
+        304
+      ],
+      "id": "eaf048dc-4d7f-4cd3-b494-ead10f32e99b"
+    },
+    {
+      "parameters": {
+        "height": 608,
+        "width": 1248
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -112,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "5a63eb2e-a8ec-4214-b59c-ec1e3f262cac",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "60be748e-3300-4a03-b19b-358557998ffe",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        128
+      ],
+      "id": "c5a4a3c7-3d49-4260-bb0b-74d12cd6fc10",
+      "name": "Webhook",
+      "webhookId": "60be748e-3300-4a03-b19b-358557998ffe"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $json;\n\nreturn {\n  json: {\n    WhatsApp_LID: lead.phone || '',\n    Message: lead.message || '',\n    Timestamp: lead.timestamp || new Date().toISOString(),\n    Source: lead.source || 'whatsapp',\n    Intent_Score: lead.intent_score ?? 0,\n    Urgency: lead.urgency || 'COLD',\n    Phone_Status: 'NOT RESOLVED'\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ],
+      "id": "4de22482-1603-4dfa-b1a7-36e4e42ec263",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "=1481434765052175",
+        "recipientPhoneNumber": "={{ $json.WhatsApp_LID }}",
+        "template": "=hello_world|en_US",
+        "components": {
+          "component": [
+            {}
+          ]
+        }
+      },
+      "name": "Send Auto-Reply (WhatsApp)",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        800,
+        320
+      ],
+      "id": "e2680021-076f-49ae-8646-23475aeaef12",
+      "webhookId": "c33f89d4-7192-49eb-b3e2-fff236719cf2",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "WGdzxnYuAuXO34BJ",
+          "name": "WhatsApp account"
+        }
+      },
+      "notes": "Requires WhatsApp Business API or WAHA credential. Configure in n8n."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://lion-presoak-gradation.ngrok-free.dev -> http://localhost:3000",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"X-Api-Key\": \"dc0b0fef15ed461d87b8da1045c83dc\"\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"session\": \"leadbot\",\n  \"chatId\": \"={{$json.phone}}\",\n  \"text\": \"Hi 👋 Thanks for contacting us. How can I help you today?\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        96
+      ],
+      "id": "7226dc9b-3cfb-4f78-b071-b2d592388424",
+      "name": "Send Auto Reply (WAHA HTTP Request)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Normalize & Score Lead": {
+      "main": [
+        [
+          {
+            "node": "Filter Hot Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Hot Leads": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Score Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Save Lead to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send Auto Reply (WAHA HTTP Request)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Auto Reply (WAHA HTTP Request)": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4102f7a0-99d1-496f-8546-ed3cbe0cb633",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "58f33633152be2cb2e5c794bb4604bf7564298e125fc8d5b9fd93da82540884a"
+  },
+  "nodeGroups": [],
+  "id": "kEKafLVmbQUNePzF",
+  "tags": []
+}
